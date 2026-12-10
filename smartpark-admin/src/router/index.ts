@@ -8,6 +8,8 @@ import SpaceVisualizationView from '@/views/parking/SpaceVisualizationView.vue'
 import ChargeRulesView from '@/views/parking/ChargeRulesView.vue'
 import AccountsView from '@/views/system/AccountsView.vue'
 import VehiclesView from '@/views/vehicle/VehiclesView.vue'
+import GateOcrView from '@/views/vehicle/GateOcrView.vue'
+import ParkingRecordsView from '@/views/order/ParkingRecordsView.vue'
 import ModulePlaceholderView from '@/views/common/ModulePlaceholderView.vue'
 
 const router = createRouter({
@@ -26,8 +28,8 @@ const router = createRouter({
         { path: 'parking/visualization', component: SpaceVisualizationView, meta: { title: '车位可视化' } },
         { path: 'parking/charge-rules', component: ChargeRulesView, meta: { title: '计费规则' } },
         { path: 'vehicle/list', component: VehiclesView, meta: { title: '车辆列表' } },
-        { path: 'vehicle/gate-ocr', component: ModulePlaceholderView, meta: { title: '停车场进出识别' } },
-        { path: 'order/records', component: ModulePlaceholderView, meta: { title: '停车记录' } },
+        { path: 'vehicle/gate-ocr', component: GateOcrView, meta: { title: '停车场进出识别' } },
+        { path: 'order/records', component: ParkingRecordsView, meta: { title: '停车记录' } },
         { path: 'order/record-analytics', component: ModulePlaceholderView, meta: { title: '停车记录分析' } },
         { path: 'order/list', component: ModulePlaceholderView, meta: { title: '停车订单' } },
         { path: 'order/analytics', component: ModulePlaceholderView, meta: { title: '订单数据分析' } },
