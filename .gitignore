@@ -1,0 +1,29 @@
+# Java / Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.ear
+*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Node / Frontend / Uniapp
+node_modules/
+dist/
+dist-ssr/
+unpackage/
+*.local
+.pnpm-store/
+
+# Env & Uploads
+.env
+.env.*.local
+uploads/
+logs/

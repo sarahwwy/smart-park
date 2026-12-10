@@ -1,0 +1,40 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: smartpark-backend
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:smartparking}?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_ROOT_PASSWORD:smartpark_root}
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+
+smartpark:
+  jwt:
+    secret: ${JWT_SECRET:SmartParkDemoSecretKeyPleaseChangeInProduction2026!}
+    expiration-seconds: 604800
+  ocr:
+    # 可选值: mock | baidu | aliyun
+    provider: ${OCR_PROVIDER:mock}
+    baidu:
+      api-key: ${BAIDU_OCR_API_KEY:}
+      secret-key: ${BAIDU_OCR_SECRET_KEY:}
+    aliyun:
+      app-code: ${ALIYUN_OCR_APPCODE:}
+      endpoint: ${ALIYUN_OCR_ENDPOINT:https://ocrcp.market.alicloudapi.com/rest/160601/ocr/ocr_vehicle_plate.json}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

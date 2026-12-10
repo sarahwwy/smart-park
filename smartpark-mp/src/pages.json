@@ -1,0 +1,66 @@
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "SmartPark 智慧停车"
+      }
+    },
+    {
+      "path": "pages/order/index",
+      "style": {
+        "navigationBarTitleText": "停车订单"
+      }
+    },
+    {
+      "path": "pages/mine/index",
+      "style": {
+        "navigationBarTitleText": "个人中心"
+      }
+    },
+    {
+      "path": "pages/reserve/index",
+      "style": {
+        "navigationBarTitleText": "车位预约"
+      }
+    },
+    {
+      "path": "pages/member/monthly-card",
+      "style": {
+        "navigationBarTitleText": "月卡管理"
+      }
+    },
+    {
+      "path": "pages/member/coupon",
+      "style": {
+        "navigationBarTitleText": "优惠券中心"
+      }
+    }
+  ],
+  "tabBar": {
+    "color": "#64748b",
+    "selectedColor": "#2563eb",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/order/index",
+        "text": "停车订单"
+      },
+      {
+        "pagePath": "pages/mine/index",
+        "text": "我的"
+      }
+    ]
+  },
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "SmartPark",
+    "navigationBarBackgroundColor": "#2563eb",
+    "backgroundColor": "#f4f6f9"
+  }
+}
