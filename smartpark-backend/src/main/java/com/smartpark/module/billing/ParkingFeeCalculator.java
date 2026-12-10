@@ -70,6 +70,56 @@ public class ParkingFeeCalculator {
         return payAmount.setScale(2, RoundingMode.HALF_UP);
     }
 
+    /**
+     * 支持分时段（峰谷）计费：
+     * 若 periods 为空则自动回退到标准首小时/超时计费；若非空则从入场开始按每小时切片匹配所在时段费率，并按 24 小时分段应用单日封顶。
+     */
+    public BigDecimal calculateWithPeriods(LocalDateTime entryTime, LocalDateTime exitTime,
+                                           ChargeRuleSpec rule, java.util.List<PeriodTier> periods) {
+        if (periods == null || periods.isEmpty()) {
+            return calculate(entryTime, exitTime, rule);
+        }
+        if (entryTime == null || exitTime == null || rule == null) {
+            throw new IllegalArgumentException("计费参数不能为空");
+        }
+        if (exitTime.isBefore(entryTime)) {
+            throw new IllegalArgumentException("离场时间不能早于入场时间");
+        }
+        long totalMinutes = Duration.between(entryTime, exitTime).toMinutes();
+        if (totalMinutes <= rule.getFreeMinutes()) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        long billedHours = (totalMinutes + 59) / 60;
+        BigDecimal totalFee = BigDecimal.ZERO;
+        BigDecimal currentDayFee = BigDecimal.ZERO;
+        for (long h = 0; h < billedHours; h++) {
+            java.time.LocalTime slotTime = entryTime.plusHours(h).toLocalTime();
+            BigDecimal hourRate = matchPeriodRate(slotTime, periods, rule.getExtraHourFee());
+            currentDayFee = currentDayFee.add(hourRate);
+            if ((h + 1) % 24 == 0) {
+                totalFee = totalFee.add(currentDayFee.min(rule.getDailyCap()));
+                currentDayFee = BigDecimal.ZERO;
+            }
+        }
+        if (currentDayFee.compareTo(BigDecimal.ZERO) > 0) {
+            totalFee = totalFee.add(currentDayFee.min(rule.getDailyCap()));
+        }
+        return totalFee.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal matchPeriodRate(java.time.LocalTime t, java.util.List<PeriodTier> periods, BigDecimal fallback) {
+        for (PeriodTier p : periods) {
+            if (p.getStartTime() == null || p.getEndTime() == null) continue;
+            boolean inRange = !p.getStartTime().isAfter(p.getEndTime())
+                    ? (!t.isBefore(p.getStartTime()) && t.isBefore(p.getEndTime()))
+                    : (!t.isBefore(p.getStartTime()) || t.isBefore(p.getEndTime()));
+            if (inRange) {
+                return p.getHourlyFee();
+            }
+        }
+        return fallback;
+    }
+
     @Data
     @Builder
     @NoArgsConstructor
@@ -79,5 +129,15 @@ public class ParkingFeeCalculator {
         private BigDecimal firstHourFee;
         private BigDecimal extraHourFee;
         private BigDecimal dailyCap;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class PeriodTier {
+        private java.time.LocalTime startTime;
+        private java.time.LocalTime endTime;
+        private BigDecimal hourlyFee;
     }
 }

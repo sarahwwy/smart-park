@@ -96,4 +96,16 @@ public class AdminParkingController {
         parkingService.deleteChargeRule(id);
         return Result.ok();
     }
+
+    @GetMapping("/charge-rules/{ruleId}/periods")
+    public Result<List<com.smartpark.module.parking.entity.ChargeRulePeriod>> listRulePeriods(@PathVariable Long ruleId) {
+        return Result.ok(parkingService.listRulePeriods(ruleId));
+    }
+
+    @PutMapping("/charge-rules/{ruleId}/periods")
+    public Result<List<com.smartpark.module.parking.entity.ChargeRulePeriod>> saveRulePeriods(
+            @PathVariable Long ruleId,
+            @RequestBody List<com.smartpark.module.parking.entity.ChargeRulePeriod> periods) {
+        return Result.ok(parkingService.saveRulePeriods(ruleId, periods));
+    }
 }

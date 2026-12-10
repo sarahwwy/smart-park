@@ -10,7 +10,9 @@ import com.smartpark.module.billing.entity.Payment;
 import com.smartpark.module.billing.mapper.ParkingOrderMapper;
 import com.smartpark.module.billing.mapper.PaymentMapper;
 import com.smartpark.module.gate.entity.ParkingRecord;
+import com.smartpark.module.gate.entity.PlateAuditRecord;
 import com.smartpark.module.gate.mapper.ParkingRecordMapper;
+import com.smartpark.module.gate.mapper.PlateAuditRecordMapper;
 import com.smartpark.module.gate.ocr.PlateOcrResult;
 import com.smartpark.module.gate.ocr.PlateOcrService;
 import com.smartpark.module.member.entity.MonthlyCard;
@@ -26,6 +28,7 @@ import com.smartpark.module.parking.service.ParkingService;
 import com.smartpark.module.reservation.entity.Reservation;
 import com.smartpark.module.reservation.mapper.ReservationMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -54,12 +57,16 @@ public class GateService {
     private final ParkingLotMapper lotMapper;
     private final ParkingSpaceMapper spaceMapper;
     private final ParkingRecordMapper recordMapper;
+    private final PlateAuditRecordMapper plateAuditMapper;
     private final ReservationMapper reservationMapper;
     private final VehicleMapper vehicleMapper;
     private final MonthlyCardMapper monthlyCardMapper;
     private final ParkingOrderMapper orderMapper;
     private final PaymentMapper paymentMapper;
     private final NotificationMapper notificationMapper;
+
+    @Value("${smartpark.ocr.min-confidence:0.85}")
+    private double minConfidence;
 
     private final ParkingFeeCalculator feeCalculator = new ParkingFeeCalculator();
 
@@ -94,6 +101,7 @@ public class GateService {
 
         if (StringUtils.hasText(manualPlate)) {
             ocrResult.setPlateNumber(manualPlate.trim().toUpperCase());
+            ocrResult.setConfidence(1.0);
         }
 
         String plateNumber = ocrResult.getPlateNumber();
@@ -105,10 +113,76 @@ public class GateService {
                         .last("LIMIT 1")
         );
 
+        // 低置信度拦截转人工复核
+        if (ocrResult.getConfidence() < minConfidence) {
+            PlateAuditRecord audit = new PlateAuditRecord();
+            audit.setLotId(lotId);
+            audit.setRawPlate(plateNumber);
+            audit.setConfidence(BigDecimal.valueOf(ocrResult.getConfidence()));
+            audit.setCaptureImage(savedImageUrl);
+            audit.setDirection(activeRecord == null ? "ENTRY" : "EXIT");
+            audit.setReason(String.format("识别置信度 %.2f 低于阈值 %.2f", ocrResult.getConfidence(), minConfidence));
+            audit.setStatus("PENDING");
+            plateAuditMapper.insert(audit);
+
+            Map<String, Object> pendingRes = new LinkedHashMap<>();
+            pendingRes.put("action", "MANUAL_AUDIT");
+            pendingRes.put("needManualAudit", true);
+            pendingRes.put("gateOpen", false);
+            pendingRes.put("message", "识别置信度较低，已转入【识别复核】队列等待人工确认");
+            pendingRes.put("ocr", ocrResult);
+            pendingRes.put("audit", audit);
+            return pendingRes;
+        }
+
         if (activeRecord == null) {
             return handleEntry(lot, ocrResult, savedImageUrl);
         }
         return handleExit(lot, activeRecord, ocrResult, savedImageUrl);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> approveAudit(Long operatorId, Long auditId, String correctedPlate) {
+        PlateAuditRecord audit = plateAuditMapper.selectById(auditId);
+        if (audit == null) {
+            throw new BizException(404, "复核记录不存在");
+        }
+        if (!"PENDING".equals(audit.getStatus())) {
+            throw new BizException("该复核单已处理");
+        }
+        String finalPlate = StringUtils.hasText(correctedPlate)
+                ? correctedPlate.trim().toUpperCase()
+                : audit.getRawPlate();
+        audit.setCorrectedPlate(finalPlate);
+        audit.setOperatorId(operatorId);
+        audit.setStatus("APPROVED");
+        audit.setHandleTime(LocalDateTime.now());
+        plateAuditMapper.updateById(audit);
+
+        ParkingLot lot = lotMapper.selectById(audit.getLotId());
+        PlateOcrResult ocr = PlateOcrResult.builder()
+                .plateNumber(finalPlate)
+                .plateColor(finalPlate.length() == 8 ? "GREEN" : "BLUE")
+                .confidence(1.0)
+                .provider("manual_audit")
+                .build();
+        ParkingRecord activeRecord = recordMapper.selectOne(
+                new LambdaQueryWrapper<ParkingRecord>()
+                        .eq(ParkingRecord::getPlateNumber, finalPlate)
+                        .eq(ParkingRecord::getStatus, "PARKING")
+                        .orderByDesc(ParkingRecord::getEntryTime)
+                        .last("LIMIT 1")
+        );
+        return activeRecord == null
+                ? handleEntry(lot, ocr, audit.getCaptureImage())
+                : handleExit(lot, activeRecord, ocr, audit.getCaptureImage());
+    }
+
+    public List<PlateAuditRecord> listAudits(String status) {
+        LambdaQueryWrapper<PlateAuditRecord> qw = new LambdaQueryWrapper<>();
+        if (StringUtils.hasText(status)) qw.eq(PlateAuditRecord::getStatus, status);
+        qw.orderByDesc(PlateAuditRecord::getId);
+        return plateAuditMapper.selectList(qw);
     }
 
     private Map<String, Object> handleEntry(ParkingLot lot, PlateOcrResult ocr, String imageUrl) {
@@ -211,7 +285,16 @@ public class GateService {
                         .dailyCap(new BigDecimal("50.00"))
                         .build();
 
-        BigDecimal originalAmount = feeCalculator.calculate(record.getEntryTime(), exitTime, spec);
+        List<ParkingFeeCalculator.PeriodTier> periodTiers = rule == null
+                ? List.of()
+                : parkingService.listRulePeriods(rule.getId()).stream()
+                        .map(p -> ParkingFeeCalculator.PeriodTier.builder()
+                                .startTime(p.getStartTime())
+                                .endTime(p.getEndTime())
+                                .hourlyFee(p.getHourlyFee())
+                                .build())
+                        .toList();
+        BigDecimal originalAmount = feeCalculator.calculateWithPeriods(record.getEntryTime(), exitTime, spec, periodTiers);
 
         // 检查有效月卡免单
         LocalDate today = LocalDate.now();

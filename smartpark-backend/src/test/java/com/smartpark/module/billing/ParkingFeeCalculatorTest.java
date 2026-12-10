@@ -63,4 +63,24 @@ class ParkingFeeCalculatorTest {
         assertThrows(IllegalArgumentException.class, () ->
                 calculator.applyCoupon(new BigDecimal("10.00"), "DISCOUNT", new BigDecimal("0.75"), new BigDecimal("20.00")));
     }
+
+    @Test
+    void periodBasedPeakAndOffPeakBilling() {
+        var periods = java.util.List.of(
+                ParkingFeeCalculator.PeriodTier.builder()
+                        .startTime(java.time.LocalTime.of(8, 0))
+                        .endTime(java.time.LocalTime.of(20, 0))
+                        .hourlyFee(new BigDecimal("8.00"))
+                        .build(),
+                ParkingFeeCalculator.PeriodTier.builder()
+                        .startTime(java.time.LocalTime.of(20, 0))
+                        .endTime(java.time.LocalTime.of(8, 0))
+                        .hourlyFee(new BigDecimal("2.00"))
+                        .build()
+        );
+        // 19:00 -> 21:00 (2 hours: 19:00 peak 8.00 + 20:00 off-peak 2.00 = 10.00)
+        LocalDateTime entry = LocalDateTime.of(2026, 12, 10, 19, 0);
+        LocalDateTime exit = LocalDateTime.of(2026, 12, 10, 21, 0);
+        assertEquals(new BigDecimal("10.00"), calculator.calculateWithPeriods(entry, exit, rule, periods));
+    }
 }

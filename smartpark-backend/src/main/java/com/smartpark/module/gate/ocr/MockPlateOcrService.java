@@ -32,10 +32,11 @@ public class MockPlateOcrService implements PlateOcrService {
             }
         }
         String color = plate.length() == 8 ? "GREEN" : "BLUE";
+        double confidence = (filename != null && filename.toLowerCase().contains("lowconf")) ? 0.62 : 0.99;
         return PlateOcrResult.builder()
                 .plateNumber(plate)
                 .plateColor(color)
-                .confidence(0.99)
+                .confidence(confidence)
                 .provider(providerName())
                 .build();
     }

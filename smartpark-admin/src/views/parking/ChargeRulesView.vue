@@ -26,8 +26,9 @@
           <el-tag :type="row.enabled === 1 ? 'success' : 'info'">{{ row.enabled === 1 ? '启用' : '停用' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="160" fixed="right">
+      <el-table-column label="操作" width="240" fixed="right">
         <template #default="{ row }">
+          <el-button size="small" type="warning" @click="openPeriods(row)">分时段</el-button>
           <el-button size="small" type="primary" @click="openDialog(row)">修改</el-button>
           <el-button size="small" type="danger" @click="handleDelete(row.id)">删除</el-button>
         </template>
@@ -60,6 +61,33 @@
         <el-button type="primary" @click="handleSave">保存</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="periodVisible" :title="`分时段峰谷费率 - ${activeRuleName}`" width="660px">
+      <div style="margin-bottom: 12px">
+        <el-button size="small" type="primary" @click="addPeriodRow">+ 添加时段</el-button>
+      </div>
+      <el-table :data="periods" border size="small">
+        <el-table-column label="时段名称">
+          <template #default="{ row }"><el-input v-model="row.periodName" placeholder="日间高峰" /></template>
+        </el-table-column>
+        <el-table-column label="开始(HH:mm:ss)">
+          <template #default="{ row }"><el-input v-model="row.startTime" placeholder="08:00:00" /></template>
+        </el-table-column>
+        <el-table-column label="结束(HH:mm:ss)">
+          <template #default="{ row }"><el-input v-model="row.endTime" placeholder="20:00:00" /></template>
+        </el-table-column>
+        <el-table-column label="单价(元/时)">
+          <template #default="{ row }"><el-input-number v-model="row.hourlyFee" :precision="2" :min="0" size="small" /></template>
+        </el-table-column>
+        <el-table-column label="操作" width="75">
+          <template #default="{ $index }"><el-button size="small" type="danger" @click="periods.splice($index, 1)">删</el-button></template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="periodVisible = false">取消</el-button>
+        <el-button type="primary" @click="savePeriods">保存时段</el-button>
+      </template>
+    </el-dialog>
   </el-card>
 </template>
 
@@ -73,6 +101,10 @@ const lots = ref<any[]>([])
 const list = ref<any[]>([])
 const query = reactive<{ keyword: string; lotId?: number }>({ keyword: '' })
 const dialogVisible = ref(false)
+const periodVisible = ref(false)
+const activeRuleId = ref(0)
+const activeRuleName = ref('')
+const periods = ref<any[]>([])
 const form = reactive<any>({
   id: null,
   lotId: null,
@@ -117,6 +149,23 @@ function openDialog(row?: any) {
   dialogVisible.value = true
 }
 
+async function openPeriods(row: any) {
+  activeRuleId.value = row.id
+  activeRuleName.value = row.ruleName
+  periods.value = (await request.get(`/admin/charge-rules/${row.id}/periods`)) as any
+  periodVisible.value = true
+}
+
+function addPeriodRow() {
+  periods.value.push({ periodName: '日间高峰', startTime: '08:00:00', endTime: '20:00:00', hourlyFee: 8 })
+}
+
+async function savePeriods() {
+  await request.put(`/admin/charge-rules/${activeRuleId.value}/periods`, periods.value)
+  ElMessage.success('分时段费率已保存')
+  periodVisible.value = false
+}
+
 async function handleSave() {
   if (form.id) {
     await request.put(`/admin/charge-rules/${form.id}`, form)
@@ -142,13 +191,6 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-.filters {
-  display: flex;
-  gap: 10px;
-}
+.toolbar { display: flex; justify-content: space-between; margin-bottom: 16px; }
+.filters { display: flex; gap: 10px; }
 </style>

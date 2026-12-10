@@ -65,6 +65,18 @@
       "style": {
         "navigationBarTitleText": "意见反馈"
       }
+    },
+    {
+      "path": "pages/parking/find-car",
+      "style": {
+        "navigationBarTitleText": "反向寻车"
+      }
+    },
+    {
+      "path": "pages/sharing/index",
+      "style": {
+        "navigationBarTitleText": "共享车位"
+      }
     }
   ],
   "tabBar": {

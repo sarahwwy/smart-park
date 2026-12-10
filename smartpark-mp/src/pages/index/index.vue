@@ -21,8 +21,9 @@
     <view class="grid-actions">
       <view class="action-item" @click="go('/pages/order/index', true)"><text class="action-title">停车缴费</text></view>
       <view class="action-item" @click="go('/pages/reserve/index')"><text class="action-title">车位预约</text></view>
+      <view class="action-item" @click="go('/pages/parking/find-car')"><text class="action-title">反向寻车</text></view>
       <view class="action-item" @click="go('/pages/member/monthly-card')"><text class="action-title">月卡续费</text></view>
-      <view class="action-item" @click="go('/pages/member/coupon')"><text class="action-title">领取优惠券</text></view>
+      <view class="action-item" @click="go('/pages/member/coupon')"><text class="action-title">优惠券</text></view>
     </view>
 
     <view class="section" v-if="latestNotice">

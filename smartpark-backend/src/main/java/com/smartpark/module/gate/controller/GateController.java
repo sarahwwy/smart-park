@@ -49,4 +49,18 @@ public class GateController {
             @RequestParam(required = false) String status) {
         return Result.ok(gateService.listRecords(lotId, plateNumber, status));
     }
+
+    @GetMapping("/gate/audits")
+    public Result<List<com.smartpark.module.gate.entity.PlateAuditRecord>> listAudits(
+            @RequestParam(required = false) String status) {
+        return Result.ok(gateService.listAudits(status));
+    }
+
+    @PostMapping("/gate/audits/{id}/approve")
+    public Result<Map<String, Object>> approveAudit(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body) {
+        String corrected = body != null ? body.get("correctedPlate") : null;
+        return Result.ok(gateService.approveAudit(com.smartpark.security.UserContext.getUserId(), id, corrected));
+    }
 }

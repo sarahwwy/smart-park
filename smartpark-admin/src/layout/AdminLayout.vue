@@ -43,6 +43,15 @@
           </template>
           <el-menu-item index="/vehicle/list">车辆列表</el-menu-item>
           <el-menu-item index="/vehicle/gate-ocr">进出识别</el-menu-item>
+          <el-menu-item index="/vehicle/plate-audit">识别复核</el-menu-item>
+        </el-sub-menu>
+
+        <el-sub-menu index="iot">
+          <template #title>
+            <el-icon><Cpu /></el-icon>
+            <span>设备与告警</span>
+          </template>
+          <el-menu-item index="/iot/devices">IoT 设备与工单</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="order">
@@ -66,6 +75,7 @@
           </template>
           <el-menu-item index="/member/monthly-cards">月卡管理</el-menu-item>
           <el-menu-item index="/member/coupons">优惠券管理</el-menu-item>
+          <el-menu-item index="/member/shared-spaces">共享车位审核</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="message">

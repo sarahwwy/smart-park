@@ -7,9 +7,11 @@ import com.smartpark.module.auth.mapper.VehicleMapper;
 import com.smartpark.module.gate.entity.ParkingRecord;
 import com.smartpark.module.gate.mapper.ParkingRecordMapper;
 import com.smartpark.module.parking.entity.ChargeRule;
+import com.smartpark.module.parking.entity.ChargeRulePeriod;
 import com.smartpark.module.parking.entity.ParkingLot;
 import com.smartpark.module.parking.entity.ParkingSpace;
 import com.smartpark.module.parking.mapper.ChargeRuleMapper;
+import com.smartpark.module.parking.mapper.ChargeRulePeriodMapper;
 import com.smartpark.module.parking.mapper.ParkingLotMapper;
 import com.smartpark.module.parking.mapper.ParkingSpaceMapper;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +32,7 @@ public class ParkingService {
     private final ParkingLotMapper lotMapper;
     private final ParkingSpaceMapper spaceMapper;
     private final ChargeRuleMapper chargeRuleMapper;
+    private final ChargeRulePeriodMapper chargeRulePeriodMapper;
     private final ParkingRecordMapper recordMapper;
     private final VehicleMapper vehicleMapper;
 
@@ -98,6 +101,9 @@ public class ParkingService {
         if (!StringUtils.hasText(space.getArea())) space.setArea("A");
         if (!StringUtils.hasText(space.getSpaceType())) space.setSpaceType("NORMAL");
         if (!StringUtils.hasText(space.getStatus())) space.setStatus("FREE");
+        if (space.getPosX() == null) space.setPosX(20);
+        if (space.getPosY() == null) space.setPosY(30);
+        if (space.getIsShared() == null) space.setIsShared(0);
         space.setVersion(0);
         spaceMapper.insert(space);
         syncLotSpaceCounts(space.getLotId());
@@ -217,6 +223,30 @@ public class ParkingService {
 
     public void deleteChargeRule(Long id) {
         chargeRuleMapper.deleteById(id);
+        chargeRulePeriodMapper.delete(new LambdaQueryWrapper<ChargeRulePeriod>().eq(ChargeRulePeriod::getRuleId, id));
+    }
+
+    public List<ChargeRulePeriod> listRulePeriods(Long ruleId) {
+        return chargeRulePeriodMapper.selectList(
+                new LambdaQueryWrapper<ChargeRulePeriod>()
+                        .eq(ChargeRulePeriod::getRuleId, ruleId)
+                        .orderByAsc(ChargeRulePeriod::getSortOrder, ChargeRulePeriod::getId)
+        );
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public List<ChargeRulePeriod> saveRulePeriods(Long ruleId, List<ChargeRulePeriod> periods) {
+        chargeRulePeriodMapper.delete(new LambdaQueryWrapper<ChargeRulePeriod>().eq(ChargeRulePeriod::getRuleId, ruleId));
+        if (periods != null) {
+            int idx = 0;
+            for (ChargeRulePeriod p : periods) {
+                p.setId(null);
+                p.setRuleId(ruleId);
+                if (p.getSortOrder() == null) p.setSortOrder(idx++);
+                chargeRulePeriodMapper.insert(p);
+            }
+        }
+        return listRulePeriods(ruleId);
     }
 
     /**
@@ -289,6 +319,30 @@ public class ParkingService {
         res.put("lotId", record.getLotId());
         res.put("lotName", lot != null ? lot.getName() : "");
         res.put("entryTime", record.getEntryTime());
+        return res;
+    }
+
+    public Map<String, Object> findCar(Long userId) {
+        Map<String, Object> current = getCurrentParking(userId);
+        if (current == null) {
+            return null;
+        }
+        ParkingRecord record = recordMapper.selectById((Long) current.get("recordId"));
+        ParkingSpace space = record != null && record.getSpaceId() != null
+                ? spaceMapper.selectById(record.getSpaceId())
+                : null;
+        List<ParkingSpace> floorSpaces = space != null
+                ? listSpaces(space.getLotId(), space.getFloor(), null)
+                : List.of();
+
+        Map<String, Object> res = new LinkedHashMap<>(current);
+        res.put("spaceId", space != null ? space.getId() : null);
+        res.put("floor", space != null ? space.getFloor() : "1F");
+        res.put("area", space != null ? space.getArea() : "A");
+        res.put("spaceNo", space != null ? space.getSpaceNo() : "自动分配");
+        res.put("posX", space != null && space.getPosX() != null ? space.getPosX() : 50);
+        res.put("posY", space != null && space.getPosY() != null ? space.getPosY() : 50);
+        res.put("floorSpaces", floorSpaces);
         return res;
     }
 

@@ -38,4 +38,9 @@ public class MpParkingController {
     public Result<Map<String, Object>> currentParking() {
         return Result.ok(parkingService.getCurrentParking(UserContext.getUserId()));
     }
+
+    @GetMapping("/parking/find-car")
+    public Result<Map<String, Object>> findCar() {
+        return Result.ok(parkingService.findCar(UserContext.getUserId()));
+    }
 }

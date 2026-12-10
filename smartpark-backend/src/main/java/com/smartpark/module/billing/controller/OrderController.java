@@ -40,6 +40,19 @@ public class OrderController {
         return Result.ok(orderPaymentService.listAllPayments(orderNo));
     }
 
+    @PostMapping("/api/admin/orders/{id}/refund")
+    public Result<com.smartpark.module.billing.entity.RefundAudit> refundOrder(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body) {
+        String reason = body != null ? body.get("reason") : null;
+        return Result.ok(orderPaymentService.refundOrder(UserContext.getUserId(), id, reason));
+    }
+
+    @GetMapping("/api/admin/orders/refund-audits")
+    public Result<List<com.smartpark.module.billing.entity.RefundAudit>> refundAudits() {
+        return Result.ok(orderPaymentService.listRefundAudits());
+    }
+
     @Data
     public static class PayOrderReq {
         private String channel;

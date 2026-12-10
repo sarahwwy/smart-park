@@ -7,19 +7,27 @@ import com.smartpark.module.auth.mapper.AppUserMapper;
 import com.smartpark.module.billing.ParkingFeeCalculator;
 import com.smartpark.module.billing.entity.ParkingOrder;
 import com.smartpark.module.billing.entity.Payment;
+import com.smartpark.module.billing.entity.RefundAudit;
 import com.smartpark.module.billing.mapper.ParkingOrderMapper;
 import com.smartpark.module.billing.mapper.PaymentMapper;
+import com.smartpark.module.billing.mapper.RefundAuditMapper;
 import com.smartpark.module.billing.payment.PaymentChannel;
 import com.smartpark.module.billing.payment.PaymentStrategy;
 import com.smartpark.module.billing.payment.PaymentStrategyFactory;
+import com.smartpark.module.gate.entity.ParkingRecord;
+import com.smartpark.module.gate.mapper.ParkingRecordMapper;
 import com.smartpark.module.member.entity.ConsumeRecord;
 import com.smartpark.module.member.entity.Coupon;
+import com.smartpark.module.member.entity.RechargeRecord;
 import com.smartpark.module.member.entity.UserCoupon;
 import com.smartpark.module.member.mapper.ConsumeRecordMapper;
 import com.smartpark.module.member.mapper.CouponMapper;
+import com.smartpark.module.member.mapper.RechargeRecordMapper;
 import com.smartpark.module.member.mapper.UserCouponMapper;
 import com.smartpark.module.message.entity.Notification;
 import com.smartpark.module.message.mapper.NotificationMapper;
+import com.smartpark.module.parking.entity.ParkingSpace;
+import com.smartpark.module.parking.mapper.ParkingSpaceMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +46,10 @@ public class OrderPaymentService {
 
     private final ParkingOrderMapper orderMapper;
     private final PaymentMapper paymentMapper;
+    private final RefundAuditMapper refundAuditMapper;
+    private final ParkingRecordMapper recordMapper;
+    private final ParkingSpaceMapper spaceMapper;
+    private final RechargeRecordMapper rechargeRecordMapper;
     private final AppUserMapper userMapper;
     private final UserCouponMapper userCouponMapper;
     private final CouponMapper couponMapper;
@@ -189,9 +201,101 @@ public class OrderPaymentService {
         notice.setIsRead(0);
         notificationMapper.insert(notice);
 
+        // 若停放的是业主共享车位，按 70% 自动分账到业主钱包
+        if (finalPayAmount.compareTo(BigDecimal.ZERO) > 0 && order.getRecordId() != null) {
+            ParkingRecord rec = recordMapper.selectById(order.getRecordId());
+            if (rec != null && rec.getSpaceId() != null) {
+                ParkingSpace sp = spaceMapper.selectById(rec.getSpaceId());
+                if (sp != null && Integer.valueOf(1).equals(sp.getIsShared()) && sp.getOwnerUserId() != null) {
+                    BigDecimal shareAmount = finalPayAmount.multiply(new BigDecimal("0.70"))
+                            .setScale(2, java.math.RoundingMode.HALF_UP);
+                    AppUser owner = userMapper.selectById(sp.getOwnerUserId());
+                    if (owner != null && shareAmount.compareTo(BigDecimal.ZERO) > 0) {
+                        BigDecimal before = owner.getBalance();
+                        userMapper.addBalance(owner.getId(), shareAmount);
+                        RechargeRecord rr = new RechargeRecord();
+                        rr.setUserId(owner.getId());
+                        rr.setAmount(shareAmount);
+                        rr.setBalanceBefore(before);
+                        rr.setBalanceAfter(before.add(shareAmount));
+                        rr.setChannel("SHARING_REVENUE");
+                        rechargeRecordMapper.insert(rr);
+                    }
+                }
+            }
+        }
+
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("order", order);
         result.put("receipt", receipt);
         return result;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public RefundAudit refundOrder(Long operatorId, Long orderId, String reason) {
+        ParkingOrder order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BizException(404, "停车订单不存在");
+        }
+        if (!"PAID".equals(order.getStatus())) {
+            throw new BizException("仅支持对已支付订单执行退款");
+        }
+        BigDecimal amount = order.getPayAmount() != null ? order.getPayAmount() : BigDecimal.ZERO;
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BizException("该订单实付金额为 0，无需退款");
+        }
+
+        Payment origPay = paymentMapper.selectOne(
+                new LambdaQueryWrapper<Payment>()
+                        .eq(Payment::getOrderId, order.getId())
+                        .eq(Payment::getStatus, "SUCCESS")
+                        .orderByDesc(Payment::getId)
+                        .last("LIMIT 1")
+        );
+        String channel = origPay != null ? origPay.getPayChannel() : "BALANCE";
+        if ("BALANCE".equalsIgnoreCase(channel) && order.getUserId() != null) {
+            userMapper.addBalance(order.getUserId(), amount);
+        }
+
+        order.setStatus("REFUNDED");
+        orderMapper.updateById(order);
+
+        Payment refundTx = new Payment();
+        refundTx.setOrderId(order.getId());
+        refundTx.setOrderNo(order.getOrderNo());
+        refundTx.setUserId(order.getUserId());
+        refundTx.setPayChannel(channel);
+        refundTx.setTransactionNo("REF" + System.currentTimeMillis());
+        refundTx.setAmount(amount.negate());
+        refundTx.setStatus("REFUNDED");
+        refundTx.setPayTime(LocalDateTime.now());
+        paymentMapper.insert(refundTx);
+
+        RefundAudit audit = new RefundAudit();
+        audit.setOrderId(order.getId());
+        audit.setOrderNo(order.getOrderNo());
+        audit.setUserId(order.getUserId());
+        audit.setRefundAmount(amount);
+        audit.setRefundChannel(channel);
+        audit.setReason(StringUtils.hasText(reason) ? reason.trim() : "管理员操作退款");
+        audit.setOperatorId(operatorId);
+        audit.setStatus("SUCCESS");
+        refundAuditMapper.insert(audit);
+
+        if (order.getUserId() != null) {
+            Notification notice = new Notification();
+            notice.setUserId(order.getUserId());
+            notice.setTitle("订单退款到账通知");
+            notice.setContent(String.format("订单 %s 已退款 ¥%s（%s），原因：%s",
+                    order.getOrderNo(), amount, "BALANCE".equalsIgnoreCase(channel) ? "已退回钱包余额" : "原路退回", audit.getReason()));
+            notice.setMsgType("ORDER_PAY");
+            notice.setIsRead(0);
+            notificationMapper.insert(notice);
+        }
+        return audit;
+    }
+
+    public List<RefundAudit> listRefundAudits() {
+        return refundAuditMapper.selectList(new LambdaQueryWrapper<RefundAudit>().orderByDesc(RefundAudit::getId));
     }
 }

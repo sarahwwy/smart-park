@@ -19,6 +19,10 @@ public class ParkingSpace {
     private String spaceNo;
     private String spaceType;
     private String status;
+    private Integer posX;
+    private Integer posY;
+    private Integer isShared;
+    private Long ownerUserId;
     @Version
     private Integer version;
     private LocalDateTime createTime;

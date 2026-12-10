@@ -276,6 +276,94 @@ class SmartParkEndToEndIntegrationTest {
                                 """))
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.status").value("REPLIED"));
+
+        // 9. 阶段6A：订单一键退款 + 退款审计流水校验
+        mockMvc.perform(post("/api/admin/orders/" + orderId + "/refund")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reason":"演示退款退回钱包"}
+                                """))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.refundAmount").value(15.0));
+
+        mockMvc.perform(get("/api/admin/orders/refund-audits").header("Authorization", "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.length()").value(1));
+
+        // 10. 阶段6B：低置信度 OCR 转人工复核 -> 纠偏放行 -> 反向寻车
+        MockMultipartFile lowConfImg = new MockMultipartFile("file", "lowconf_京D77777.jpg", "image/jpeg", "img".getBytes());
+        String lowResp = mockMvc.perform(multipart("/api/admin/gate/recognize-and-process")
+                        .file(lowConfImg)
+                        .param("lotId", String.valueOf(lotId))
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.needManualAudit").value(true))
+                .andReturn().getResponse().getContentAsString();
+        long auditId = objectMapper.readTree(lowResp).path("data").path("audit").path("id").asLong();
+
+        mockMvc.perform(post("/api/admin/gate/audits/" + auditId + "/approve")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"correctedPlate":"京A88729"}
+                                """))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.action").value("ENTRY"));
+
+        // 阶段6C：反向寻车校验（当前在停车辆应返回车位坐标）
+        mockMvc.perform(get("/api/mp/parking/find-car").header("Authorization", "Bearer " + userToken))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.plateNumber").value("京A88729"))
+                .andExpect(jsonPath("$.data.posX").exists());
+
+        // 阶段6B：IoT 设备注册 + 故障上报 + 工单恢复
+        mockMvc.perform(post("/api/admin/iot/devices")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("""
+                                {"lotId":%d,"spaceId":%d,"deviceCode":"GEO-001","deviceName":"A02地磁","deviceType":"GEOMAGNETIC"}
+                                """, lotId, space2Id)))
+                .andExpect(jsonPath("$.code").value(200));
+
+        String faultResp = mockMvc.perform(post("/api/admin/iot/sensor-event")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"deviceCode":"GEO-001","eventType":"FAULT","detail":"地磁电量低"}
+                                """))
+                .andExpect(jsonPath("$.code").value(200))
+                .andReturn().getResponse().getContentAsString();
+        long warnId = objectMapper.readTree(faultResp).path("data").path("warning").path("id").asLong();
+
+        mockMvc.perform(put("/api/admin/iot/warnings/" + warnId + "/resolve")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"remark":"已更换电池恢复"}
+                                """))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.status").value("RESOLVED"));
+
+        // 阶段6C：业主发布共享车位 + 管理员审核通过
+        String shareResp = mockMvc.perform(post("/api/mp/sharing/publish")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("""
+                                {"lotId":%d,"spaceId":%d,"hourlyPrice":4.00}
+                                """, lotId, space2Id)))
+                .andExpect(jsonPath("$.code").value(200))
+                .andReturn().getResponse().getContentAsString();
+        long shareId = objectMapper.readTree(shareResp).path("data").path("id").asLong();
+
+        mockMvc.perform(put("/api/admin/sharing/" + shareId + "/audit")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"approved":true}
+                                """))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.auditStatus").value("APPROVED"));
     }
 
     private String loginAndGetToken(String username, String password) throws Exception {

@@ -49,6 +49,10 @@ CREATE TABLE IF NOT EXISTS parkingspace (
   space_no VARCHAR(32) NOT NULL,
   space_type VARCHAR(20) NOT NULL DEFAULT 'NORMAL',
   status VARCHAR(20) NOT NULL DEFAULT 'FREE',
+  pos_x INT NOT NULL DEFAULT 15,
+  pos_y INT NOT NULL DEFAULT 20,
+  is_shared INT NOT NULL DEFAULT 0,
+  owner_user_id BIGINT,
   version INT NOT NULL DEFAULT 0,
   create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -213,6 +217,83 @@ CREATE TABLE IF NOT EXISTS feedback (
   status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
   create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   reply_time TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS chargerule_period (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  rule_id BIGINT NOT NULL,
+  period_name VARCHAR(64) NOT NULL,
+  start_time TIME NOT NULL,
+  end_time TIME NOT NULL,
+  hourly_fee DECIMAL(10, 2) NOT NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS refund_audit (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  order_id BIGINT NOT NULL,
+  order_no VARCHAR(40) NOT NULL,
+  user_id BIGINT,
+  refund_amount DECIMAL(10, 2) NOT NULL,
+  refund_channel VARCHAR(32) NOT NULL,
+  reason VARCHAR(255) NOT NULL,
+  operator_id BIGINT,
+  status VARCHAR(20) NOT NULL DEFAULT 'SUCCESS',
+  create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS plate_audit_record (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  lot_id BIGINT NOT NULL,
+  raw_plate VARCHAR(20),
+  corrected_plate VARCHAR(20),
+  confidence DECIMAL(5, 4) NOT NULL DEFAULT 0.0000,
+  capture_image VARCHAR(255),
+  direction VARCHAR(20) NOT NULL DEFAULT 'ENTRY',
+  reason VARCHAR(255),
+  status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+  operator_id BIGINT,
+  create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  handle_time TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS iot_device (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  lot_id BIGINT NOT NULL,
+  space_id BIGINT,
+  device_code VARCHAR(64) NOT NULL UNIQUE,
+  device_name VARCHAR(100) NOT NULL,
+  device_type VARCHAR(32) NOT NULL,
+  online_status VARCHAR(20) NOT NULL DEFAULT 'ONLINE',
+  last_heartbeat TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS dev_warning_log (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  device_id BIGINT NOT NULL,
+  lot_id BIGINT NOT NULL,
+  warning_type VARCHAR(32) NOT NULL,
+  warning_msg VARCHAR(255) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'OPEN',
+  handle_remark VARCHAR(255),
+  create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  resolve_time TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS shared_space_listing (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  owner_user_id BIGINT NOT NULL,
+  lot_id BIGINT NOT NULL,
+  space_id BIGINT NOT NULL,
+  share_start TIMESTAMP NOT NULL,
+  share_end TIMESTAMP NOT NULL,
+  hourly_price DECIMAL(10, 2) NOT NULL,
+  owner_ratio DECIMAL(4, 2) NOT NULL DEFAULT 0.70,
+  audit_status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+  status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+  create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 INSERT INTO appuser (username, password, nickname, phone, role, balance, status)

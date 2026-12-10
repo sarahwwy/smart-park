@@ -9,6 +9,8 @@ import ChargeRulesView from '@/views/parking/ChargeRulesView.vue'
 import AccountsView from '@/views/system/AccountsView.vue'
 import VehiclesView from '@/views/vehicle/VehiclesView.vue'
 import GateOcrView from '@/views/vehicle/GateOcrView.vue'
+import PlateAuditView from '@/views/vehicle/PlateAuditView.vue'
+import DevicesAndWarningsView from '@/views/iot/DevicesAndWarningsView.vue'
 import ParkingRecordsView from '@/views/order/ParkingRecordsView.vue'
 import RecordAnalyticsView from '@/views/order/RecordAnalyticsView.vue'
 import OrdersView from '@/views/order/OrdersView.vue'
@@ -18,6 +20,7 @@ import ReservationsView from '@/views/order/ReservationsView.vue'
 import ReservationAnalyticsView from '@/views/order/ReservationAnalyticsView.vue'
 import MonthlyCardsView from '@/views/member/MonthlyCardsView.vue'
 import CouponsView from '@/views/member/CouponsView.vue'
+import SharedSpacesView from '@/views/member/SharedSpacesView.vue'
 import NotificationsView from '@/views/message/NotificationsView.vue'
 import FeedbackView from '@/views/message/FeedbackView.vue'
 
@@ -38,6 +41,8 @@ const router = createRouter({
         { path: 'parking/charge-rules', component: ChargeRulesView, meta: { title: '计费规则' } },
         { path: 'vehicle/list', component: VehiclesView, meta: { title: '车辆列表' } },
         { path: 'vehicle/gate-ocr', component: GateOcrView, meta: { title: '停车场进出识别' } },
+        { path: 'vehicle/plate-audit', component: PlateAuditView, meta: { title: '识别复核' } },
+        { path: 'iot/devices', component: DevicesAndWarningsView, meta: { title: 'IoT 设备与告警' } },
         { path: 'order/records', component: ParkingRecordsView, meta: { title: '停车记录' } },
         { path: 'order/record-analytics', component: RecordAnalyticsView, meta: { title: '停车记录分析' } },
         { path: 'order/list', component: OrdersView, meta: { title: '停车订单' } },
@@ -47,6 +52,7 @@ const router = createRouter({
         { path: 'order/reservation-analytics', component: ReservationAnalyticsView, meta: { title: '预约数据分析' } },
         { path: 'member/monthly-cards', component: MonthlyCardsView, meta: { title: '月卡管理' } },
         { path: 'member/coupons', component: CouponsView, meta: { title: '优惠券管理' } },
+        { path: 'member/shared-spaces', component: SharedSpacesView, meta: { title: '共享车位审核' } },
         { path: 'message/notifications', component: NotificationsView, meta: { title: '通知管理' } },
         { path: 'message/feedback', component: FeedbackView, meta: { title: '意见反馈' } }
       ]
