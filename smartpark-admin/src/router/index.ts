@@ -10,12 +10,16 @@ import AccountsView from '@/views/system/AccountsView.vue'
 import VehiclesView from '@/views/vehicle/VehiclesView.vue'
 import GateOcrView from '@/views/vehicle/GateOcrView.vue'
 import ParkingRecordsView from '@/views/order/ParkingRecordsView.vue'
+import RecordAnalyticsView from '@/views/order/RecordAnalyticsView.vue'
 import OrdersView from '@/views/order/OrdersView.vue'
+import OrderAnalyticsView from '@/views/order/OrderAnalyticsView.vue'
 import PaymentsView from '@/views/order/PaymentsView.vue'
 import ReservationsView from '@/views/order/ReservationsView.vue'
+import ReservationAnalyticsView from '@/views/order/ReservationAnalyticsView.vue'
 import MonthlyCardsView from '@/views/member/MonthlyCardsView.vue'
 import CouponsView from '@/views/member/CouponsView.vue'
-import ModulePlaceholderView from '@/views/common/ModulePlaceholderView.vue'
+import NotificationsView from '@/views/message/NotificationsView.vue'
+import FeedbackView from '@/views/message/FeedbackView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -35,16 +39,16 @@ const router = createRouter({
         { path: 'vehicle/list', component: VehiclesView, meta: { title: '车辆列表' } },
         { path: 'vehicle/gate-ocr', component: GateOcrView, meta: { title: '停车场进出识别' } },
         { path: 'order/records', component: ParkingRecordsView, meta: { title: '停车记录' } },
-        { path: 'order/record-analytics', component: ModulePlaceholderView, meta: { title: '停车记录分析' } },
+        { path: 'order/record-analytics', component: RecordAnalyticsView, meta: { title: '停车记录分析' } },
         { path: 'order/list', component: OrdersView, meta: { title: '停车订单' } },
-        { path: 'order/analytics', component: ModulePlaceholderView, meta: { title: '订单数据分析' } },
+        { path: 'order/analytics', component: OrderAnalyticsView, meta: { title: '订单数据分析' } },
         { path: 'order/payments', component: PaymentsView, meta: { title: '支付记录' } },
         { path: 'order/reservations', component: ReservationsView, meta: { title: '车位预约' } },
-        { path: 'order/reservation-analytics', component: ModulePlaceholderView, meta: { title: '预约数据分析' } },
+        { path: 'order/reservation-analytics', component: ReservationAnalyticsView, meta: { title: '预约数据分析' } },
         { path: 'member/monthly-cards', component: MonthlyCardsView, meta: { title: '月卡管理' } },
         { path: 'member/coupons', component: CouponsView, meta: { title: '优惠券管理' } },
-        { path: 'message/notifications', component: ModulePlaceholderView, meta: { title: '通知管理' } },
-        { path: 'message/feedback', component: ModulePlaceholderView, meta: { title: '意见反馈' } }
+        { path: 'message/notifications', component: NotificationsView, meta: { title: '通知管理' } },
+        { path: 'message/feedback', component: FeedbackView, meta: { title: '意见反馈' } }
       ]
     }
   ]

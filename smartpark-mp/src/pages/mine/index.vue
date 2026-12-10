@@ -34,6 +34,8 @@
       <view class="menu-item" @click="go('/pages/member/monthly-card')"><text>月卡管理</text><text>›</text></view>
       <view class="menu-item" @click="go('/pages/reserve/my-reservations')"><text>我的预约</text><text>›</text></view>
       <view class="menu-item" @click="go('/pages/member/coupon')"><text>优惠券中心</text><text>›</text></view>
+      <view class="menu-item" @click="go('/pages/mine/notifications')"><text>消息通知</text><text>›</text></view>
+      <view class="menu-item" @click="go('/pages/mine/feedback')"><text>意见反馈</text><text>›</text></view>
     </view>
   </view>
 </template>

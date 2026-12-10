@@ -225,6 +225,57 @@ class SmartParkEndToEndIntegrationTest {
                 .andExpect(jsonPath("$.data.monthlyFree").value(true))
                 .andExpect(jsonPath("$.data.order.status").value("PAID"))
                 .andExpect(jsonPath("$.data.order.payAmount").value(0.0));
+
+        // 7. 阶段5：4 套 ECharts 聚合分析接口校验
+        mockMvc.perform(get("/api/admin/analytics/overview").header("Authorization", "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.kpis.totalLots").value(1))
+                .andExpect(jsonPath("$.data.trend7d.dates.length()").value(7));
+
+        mockMvc.perform(get("/api/admin/analytics/orders").header("Authorization", "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.kpis.paidOrders").value(2))
+                .andExpect(jsonPath("$.data.kpis.totalRevenue").value(15.0));
+
+        mockMvc.perform(get("/api/admin/analytics/records").header("Authorization", "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.totalRecords").value(2));
+
+        mockMvc.perform(get("/api/admin/analytics/reservations").header("Authorization", "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.kpis.total").value(2));
+
+        // 8. 阶段5：管理员广播通知 + 车主标记已读 + 意见反馈与管理员回复闭环
+        mockMvc.perform(post("/api/admin/notifications/send")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"系统升级通知","content":"夜间维护顺利完成"}
+                                """))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.sentCount").value(1));
+
+        mockMvc.perform(put("/api/mp/notifications/read-all").header("Authorization", "Bearer " + userToken))
+                .andExpect(jsonPath("$.code").value(200));
+
+        String fbResp = mockMvc.perform(post("/api/mp/feedbacks")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"content":"B1层充电车位指示牌建议更亮一些"}
+                                """))
+                .andExpect(jsonPath("$.code").value(200))
+                .andReturn().getResponse().getContentAsString();
+        long fbId = objectMapper.readTree(fbResp).path("data").path("id").asLong();
+
+        mockMvc.perform(put("/api/admin/feedbacks/" + fbId + "/reply")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reply":"感谢建议，已安排工程部本周增设LED指引灯"}
+                                """))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.status").value("REPLIED"));
     }
 
     private String loginAndGetToken(String username, String password) throws Exception {

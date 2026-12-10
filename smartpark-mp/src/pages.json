@@ -53,6 +53,18 @@
       "style": {
         "navigationBarTitleText": "我的预约"
       }
+    },
+    {
+      "path": "pages/mine/notifications",
+      "style": {
+        "navigationBarTitleText": "消息通知"
+      }
+    },
+    {
+      "path": "pages/mine/feedback",
+      "style": {
+        "navigationBarTitleText": "意见反馈"
+      }
     }
   ],
   "tabBar": {
