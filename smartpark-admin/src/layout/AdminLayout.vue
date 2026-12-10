@@ -82,7 +82,10 @@
     <el-container>
       <el-header class="admin-header">
         <div class="breadcrumb">控制台 / {{ $route.meta.title || '数据统计' }}</div>
-        <div class="admin-user">admin（管理员）</div>
+        <div class="admin-user">
+          <span>{{ authStore.user?.nickname || 'admin' }}（管理员）</span>
+          <el-button link type="danger" @click="handleLogout">退出</el-button>
+        </div>
       </el-header>
       <el-main class="admin-main">
         <router-view />
@@ -90,6 +93,19 @@
     </el-container>
   </el-container>
 </template>
+
+<script setup lang="ts">
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+
+const router = useRouter()
+const authStore = useAuthStore()
+
+function handleLogout() {
+  authStore.logout()
+  router.replace('/login')
+}
+</script>
 
 <style scoped>
 .admin-shell {

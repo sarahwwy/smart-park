@@ -35,6 +35,24 @@
       "style": {
         "navigationBarTitleText": "优惠券中心"
       }
+    },
+    {
+      "path": "pages/login/index",
+      "style": {
+        "navigationBarTitleText": "账号登录"
+      }
+    },
+    {
+      "path": "pages/lot/detail",
+      "style": {
+        "navigationBarTitleText": "停车场详情"
+      }
+    },
+    {
+      "path": "pages/reserve/my-reservations",
+      "style": {
+        "navigationBarTitleText": "我的预约"
+      }
     }
   ],
   "tabBar": {

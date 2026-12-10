@@ -1,23 +1,31 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import AdminLayout from '@/layout/AdminLayout.vue'
+import LoginView from '@/views/login/LoginView.vue'
 import DashboardView from '@/views/dashboard/DashboardView.vue'
+import ParkingLotsView from '@/views/parking/ParkingLotsView.vue'
+import ParkingSpacesView from '@/views/parking/ParkingSpacesView.vue'
+import SpaceVisualizationView from '@/views/parking/SpaceVisualizationView.vue'
+import ChargeRulesView from '@/views/parking/ChargeRulesView.vue'
+import AccountsView from '@/views/system/AccountsView.vue'
+import VehiclesView from '@/views/vehicle/VehiclesView.vue'
 import ModulePlaceholderView from '@/views/common/ModulePlaceholderView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
+    { path: '/login', component: LoginView, meta: { public: true, title: '管理员登录' } },
     {
       path: '/',
       component: AdminLayout,
       redirect: '/dashboard',
       children: [
         { path: 'dashboard', component: DashboardView, meta: { title: '数据统计' } },
-        { path: 'system/accounts', component: ModulePlaceholderView, meta: { title: '账号管理' } },
-        { path: 'parking/lots', component: ModulePlaceholderView, meta: { title: '停车场列表' } },
-        { path: 'parking/spaces', component: ModulePlaceholderView, meta: { title: '车位管理' } },
-        { path: 'parking/visualization', component: ModulePlaceholderView, meta: { title: '车位可视化' } },
-        { path: 'parking/charge-rules', component: ModulePlaceholderView, meta: { title: '计费规则' } },
-        { path: 'vehicle/list', component: ModulePlaceholderView, meta: { title: '车辆列表' } },
+        { path: 'system/accounts', component: AccountsView, meta: { title: '账号管理' } },
+        { path: 'parking/lots', component: ParkingLotsView, meta: { title: '停车场列表' } },
+        { path: 'parking/spaces', component: ParkingSpacesView, meta: { title: '车位管理' } },
+        { path: 'parking/visualization', component: SpaceVisualizationView, meta: { title: '车位可视化' } },
+        { path: 'parking/charge-rules', component: ChargeRulesView, meta: { title: '计费规则' } },
+        { path: 'vehicle/list', component: VehiclesView, meta: { title: '车辆列表' } },
         { path: 'vehicle/gate-ocr', component: ModulePlaceholderView, meta: { title: '停车场进出识别' } },
         { path: 'order/records', component: ModulePlaceholderView, meta: { title: '停车记录' } },
         { path: 'order/record-analytics', component: ModulePlaceholderView, meta: { title: '停车记录分析' } },
@@ -33,6 +41,14 @@ const router = createRouter({
       ]
     }
   ]
+})
+
+router.beforeEach((to) => {
+  const token = localStorage.getItem('smartpark_admin_token')
+  if (!to.meta.public && !token) {
+    return '/login'
+  }
+  return true
 })
 
 export default router
